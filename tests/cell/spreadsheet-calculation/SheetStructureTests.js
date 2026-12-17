@@ -5754,6 +5754,24 @@ $(function () {
 		ws.getRange2("A1:Z100").cleanAll();
 	});
 
+	QUnit.test('Sort a range using Icelandic collation', function (assert) {
+		const range = ws.getRange2("A1:A7");
+		const language = Object.getOwnPropertyDescriptor(navigator, "language");
+		Object.defineProperty(navigator, "language", {value: "is-IS", configurable: true});
+		try {
+			range.fillData([["Árni"], ["Ævar"], ["Ari"], ["Ögmundur"], ["Bára"], ["Þórdís"], ["Anna"]]);
+			range.sort(Asc.c_oAscSortOptions.Ascending, 0);
+			compareData(assert, range.bbox, [["Anna"], ["Ari"], ["Árni"], ["Bára"], ["Þórdís"], ["Ævar"], ["Ögmundur"]], "Icelandic order");
+		} finally {
+			if (language) {
+				Object.defineProperty(navigator, "language", language);
+			} else {
+				delete navigator.language;
+			}
+			range.cleanAll();
+		}
+	});
+
 	QUnit.test('sortRangeTest', function (assert) {
 		let range, expectedRes;
 

@@ -21725,6 +21725,7 @@
 
 			aSortElems = newArrayNeedColor.concat(newArrayAnotherColor);
 		} else {
+			const collator = new Intl.Collator(navigator.language);
 			aSortElems.sort(function (a, b) {
 				var res = 0;
 				var nullVal = false;
@@ -21755,7 +21756,7 @@
 							if (_b && null != _b.text) {
 								var val1 = caseSensitive ? _a.text : _a.text.toUpperCase();
 								var val2 = caseSensitive ? _b.text : _b.text.toUpperCase();
-								res = stringCompare(val1, val2);
+								res = collator.compare(val1, val2);
 							} else if(_b && null != _b.num) {
 								res = 1;
 							} else {
