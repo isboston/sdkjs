@@ -5756,7 +5756,7 @@ $(function () {
 
 	QUnit.test('Sort a range using Icelandic collation', function (assert) {
 		const range = ws.getRange2("A1:A21");
-		const locale = api.sortLocale;
+		const locale = api.tmpLCID;
 		const supportedLocalesOf = Intl.Collator.supportedLocalesOf;
 		try {
 			api.asc_setLocale(1039); // is-IS
@@ -5769,15 +5769,14 @@ $(function () {
 			compareData(assert, range.bbox, expected.split(" ").reverse().map(name => [name]), "Icelandic fallback");
 		} finally {
 			Intl.Collator.supportedLocalesOf = supportedLocalesOf;
-			api.sortLocale = locale;
+			api.asc_setLocale(locale);
 			range.cleanAll();
 		}
 	});
 
 	QUnit.test('Sort text using the editor locale', function (assert) {
 		const range = ws.getRange2("A1:A4");
-		const locale = api.sortLocale;
-		const culture = api.asc_getLocale();
+		const locale = api.tmpLCID;
 		try {
 			range.fillData([["Örebro"], ["zebra"], ["Åre"], ["apple"]]);
 			api.asc_setLocale(1053); // sv-SE
@@ -5787,8 +5786,7 @@ $(function () {
 			range.sort(Asc.c_oAscSortOptions.Ascending, 0);
 			compareData(assert, range.bbox, [["apple"], ["Åre"], ["Örebro"], ["zebra"]], "English order");
 		} finally {
-			api.asc_setLocale(culture);
-			api.sortLocale = locale;
+			api.asc_setLocale(locale);
 			range.cleanAll();
 		}
 	});

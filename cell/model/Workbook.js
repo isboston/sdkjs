@@ -3232,7 +3232,8 @@
 		return s1.localeCompare(s2, "en");
 	}
 	function getRangeComparator(api) {
-		const locale = api && api.sortLocale ? api.sortLocale.split("_")[0] : (window.navigator && window.navigator.language) || "en";
+		const editorLocale = api && Asc.g_oLcidIdToNameMap[api.tmpLCID];
+		const locale = editorLocale ? editorLocale.split("_")[0] : (window.navigator && window.navigator.language) || "en";
 		const compare = new Intl.Collator(locale).compare;
 		if (!/^is(-|$)/i.test(locale) || Intl.Collator.supportedLocalesOf(locale).length) {
 			return compare;

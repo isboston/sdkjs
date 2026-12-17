@@ -310,14 +310,13 @@ var editor;
   };
 
   spreadsheet_api.prototype.asc_setLocale = function (LCID, decimalSeparator, groupSeparator) {
+    // Keep the requested LCID for sorting even when no number format culture exists.
+    this.tmpLCID = LCID;
     if (!this.isLoadFullApi) {
-      this.tmpLCID = LCID;
       this.tmpDecimalSeparator = decimalSeparator;
       this.tmpGroupSeparator = groupSeparator;
       return;
     }
-    // Some locales (e.g. Icelandic) have an LCID but no number format culture.
-    this.sortLocale = Asc.g_oLcidIdToNameMap[LCID];
     if (AscCommon.setCurrentCultureInfo(LCID, decimalSeparator, groupSeparator)) {
       parserHelp.setDigitSeparator(AscCommon.g_oDefaultCultureInfo.NumberDecimalSeparator);
       if (this.wbModel) {
