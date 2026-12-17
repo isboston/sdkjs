@@ -57,7 +57,7 @@ $(function ()
 		loader.stream = new AscCommon.FileStream(data, data.length);
 		assert.strictEqual(loader.ReadTransition().get_TransitionDuration(), 300000);
 
-		const reader = new AscJsonConverter.ReaderFromJSON();
+		const reader = Object.create(AscJsonConverter.ReaderFromJSON.prototype);
 		assert.strictEqual(reader.TransitionFromJSON({type: "fade", transDur: 300001}).get_TransitionDuration(), 300000);
 	});
 
