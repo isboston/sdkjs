@@ -30,11 +30,11 @@ jobs:
       - name: Reproduce on main
         working-directory: sdkjs
         run: |
-          git restore --source=b1d9e14e40aa49a32e4b7e60e33feb4558737de2 -- slide/apiCommon.js
+          git restore --source=b1d9e14e40aa49a32e4b7e60e33feb4558737de2 -- slide/apiCommon.js common/Shapes/Serialize.js slide/fromToJSON.js
           if node tests/node_modules/node-qunit-puppeteer/cli.js tests/slide/editor/slide-transitions.html 60000 "--no-sandbox" >/tmp/before 2>&1; then cat /tmp/before; exit 1; fi
           cat /tmp/before
           grep -E '2147483647|oversized transition' /tmp/before
-          git restore -- slide/apiCommon.js
+          git restore -- slide/apiCommon.js common/Shapes/Serialize.js slide/fromToJSON.js
       - name: Check fixed transitions and slide editor
         working-directory: sdkjs
         run: |

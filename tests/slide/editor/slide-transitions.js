@@ -45,12 +45,20 @@ $(function ()
 	QUnit.test("Reading an oversized transition caps its duration", function (assert)
 	{
 		const transition = new Asc.CAscSlideTransition();
-		const fields = [false, false, true, false, false, false, false];
-		transition.Read_FromBinary({
-			GetBool: function () { return fields.shift(); },
-			GetLong: function () { return 2147483647; }
-		});
+		const data = new Uint8Array([0, 0, 1, 255, 255, 255, 127, 0, 0, 0, 0]);
+		transition.Read_FromBinary(new AscCommon.FileStream(data, data.length));
 		assert.strictEqual(transition.get_TransitionDuration(), 300000);
+	});
+
+	QUnit.test("Imported transitions respect the duration limit", function (assert)
+	{
+		const loader = new AscCommon.BinaryPPTYLoader();
+		const data = new Uint8Array([7, 0, 0, 0, AscCommon.g_nodeAttributeStart, 2, 255, 255, 255, 127, AscCommon.g_nodeAttributeEnd]);
+		loader.stream = new AscCommon.FileStream(data, data.length);
+		assert.strictEqual(loader.ReadTransition().get_TransitionDuration(), 300000);
+
+		const reader = new AscJsonConverter.ReaderFromJSON();
+		assert.strictEqual(reader.TransitionFromJSON({type: "fade", transDur: 300001}).get_TransitionDuration(), 300000);
 	});
 
 	QUnit.test("New WebGL transition types are read from the XML", function (assert)
