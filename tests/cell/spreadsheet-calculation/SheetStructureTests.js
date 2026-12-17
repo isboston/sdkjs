@@ -5755,13 +5755,13 @@ $(function () {
 	});
 
 	QUnit.test('Sort a range using Icelandic collation', function (assert) {
-		const range = ws.getRange2("A1:A7");
+		const range = ws.getRange2("A1:A21");
 		const language = Object.getOwnPropertyDescriptor(navigator, "language");
 		Object.defineProperty(navigator, "language", {value: "is-IS", configurable: true});
 		try {
-			range.fillData([["Árni"], ["Ævar"], ["Ari"], ["Ögmundur"], ["Bára"], ["Þórdís"], ["Anna"]]);
+			range.fillData([["Árni"], ["Ari"], ["Ævar"], ["Jónatan"], ["Guðrún"], ["Sylvía"], ["Ögmundur"], ["Bára"], ["Guðmundur"], ["Heimir"], ["Ágústa"], ["Ólavía"], ["Ívar"], ["Einar"], ["Þorgrímur"], ["Jakob"], ["Helgi"], ["Gunnar"], ["Sigríður"], ["Anna"], ["Þórdís"], ["Árni"], ["Ari"], ["Ævar"], ["Jónatan"], ["Guðrún"], ["Sylvía"], ["Ögmundur"], ["Bára"], ["Guðmundur"], ["Heimir"], [""]]);
 			range.sort(Asc.c_oAscSortOptions.Ascending, 0);
-			compareData(assert, range.bbox, [["Anna"], ["Ari"], ["Árni"], ["Bára"], ["Þórdís"], ["Ævar"], ["Ögmundur"]], "Icelandic order");
+			compareData(assert, range.bbox, [["Anna"], ["Ari"], ["Ágústa"], ["Árni"], ["Bára"], ["Einar"], ["Guðmundur"], ["Guðrún"], ["Gunnar"], ["Heimir"], ["Helgi"], ["Ívar"], ["Jakob"], ["Jónatan"], ["Ólavía"], ["Sigríður"], ["Sylvía"], ["Þorgrímur"], ["Þórdís"], ["Ævar"], ["Ögmundur"]], "Icelandic order");
 		} finally {
 			if (language) {
 				Object.defineProperty(navigator, "language", language);
