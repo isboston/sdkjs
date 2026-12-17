@@ -29,6 +29,30 @@ $(function ()
 
 	QUnit.module("Slide transitions");
 
+	QUnit.test("Transition duration respects the editor limit", function (assert)
+	{
+		const transition = new Asc.CAscSlideTransition();
+		transition.put_TransitionDuration(0);
+		assert.strictEqual(transition.get_TransitionDuration(), 0);
+		transition.put_TransitionDuration(120000);
+		assert.strictEqual(transition.get_TransitionDuration(), 120000);
+		transition.applyProps({TransitionDuration: 300001});
+		assert.strictEqual(transition.get_TransitionDuration(), 300000);
+		transition.put_TransitionDuration(300001);
+		assert.strictEqual(transition.get_TransitionDuration(), 300000);
+	});
+
+	QUnit.test("Reading an oversized transition caps its duration", function (assert)
+	{
+		const transition = new Asc.CAscSlideTransition();
+		const fields = [false, false, true, false, false, false, false];
+		transition.Read_FromBinary({
+			GetBool: function () { return fields.shift(); },
+			GetLong: function () { return 2147483647; }
+		});
+		assert.strictEqual(transition.get_TransitionDuration(), 300000);
+	});
+
 	QUnit.test("New WebGL transition types are read from the XML", function (assert)
 	{
 		let result = Parse("p14:vortex", {dir : "r"});
