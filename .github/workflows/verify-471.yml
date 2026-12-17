@@ -1,0 +1,44 @@
+name: Verify Icelandic range sorting
+on:
+  push:
+    branches: [verify/471]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=b1d9e14e40aa49a32e4b7e60e33feb4558737de2 -- cell/model/Workbook.js
+          if node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/SheetStructureTests.html 120000 "--no-sandbox" >/tmp/before 2>&1; then cat /tmp/before; exit 1; fi
+          cat /tmp/before
+          grep -E 'Icelandic order' /tmp/before
+          git restore -- cell/model/Workbook.js
+      - name: Check fixed spreadsheet sorting
+        working-directory: sdkjs
+        run: |
+          for page in tests/cell/spreadsheet-calculation/SheetStructureTests.html; do
+            node tests/node_modules/node-qunit-puppeteer/cli.js "$page" 120000 "--no-sandbox"
+          done
+
