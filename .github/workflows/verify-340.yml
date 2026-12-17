@@ -1,0 +1,43 @@
+name: Verify slide duration
+on:
+  push:
+    branches: [verify/340]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=b1d9e14e40aa49a32e4b7e60e33feb4558737de2 -- slide/apiCommon.js
+          if node tests/node_modules/node-qunit-puppeteer/cli.js tests/slide/editor/slide-transitions.html 60000 "--no-sandbox" >/tmp/before 2>&1; then cat /tmp/before; exit 1; fi
+          cat /tmp/before
+          grep -E '2147483647|oversized transition' /tmp/before
+          git restore -- slide/apiCommon.js
+      - name: Check fixed transitions and slide editor
+        working-directory: sdkjs
+        run: |
+          for page in tests/slide/editor/*.html; do
+            node tests/node_modules/node-qunit-puppeteer/cli.js "$page" 60000 "--no-sandbox"
+          done
