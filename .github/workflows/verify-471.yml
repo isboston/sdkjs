@@ -38,6 +38,16 @@ jobs:
       - name: Check fixed spreadsheet sorting
         working-directory: sdkjs
         run: |
+          grep -n 'Intl.Collator' cell/model/Workbook.js
+          node <<'JS'
+          const puppeteer=require('./tests/node_modules/puppeteer');
+          (async()=>{for(const executablePath of [undefined,'/usr/bin/google-chrome']){
+          const browser=await puppeteer.launch({executablePath,args:['--no-sandbox']});
+          const page=await browser.newPage();
+          console.log('ICU',executablePath,await page.evaluate(()=>[Intl.Collator.supportedLocalesOf(['is-IS','sv-SE']),new Intl.Collator('is-IS').resolvedOptions().locale]));
+          await browser.close()}})()
+          JS
+          export PUPPETEER_EXECUTABLE_PATH=/usr/bin/google-chrome
           for page in tests/cell/spreadsheet-calculation/SheetStructureTests.html; do
             node tests/node_modules/node-qunit-puppeteer/cli.js "$page" 120000 "--no-sandbox"
           done
