@@ -1,0 +1,67 @@
+name: Verify array sizes
+on:
+  push:
+    branches: [verify/231]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+      - name: Add issue examples
+        working-directory: sdkjs
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          for suite, funcs in [('mathematic', ['SUMPRODUCT','SUMX2MY2','SUMX2PY2','SUMXMY2']), ('statistical',['COVAR'])]:
+              p=Path('tests/cell/spreadsheet-calculation/formula-tests/'+suite+'Tests.js')
+              s=p.read_text()
+              code='QUnit.test("Issue 231", function(assert){\n'
+              for name in funcs:
+                  want='#VALUE!' if name=='SUMPRODUCT' else '#N/A'
+                  for args in ['{1,2},{1,2,3}','{1,2,3},{1,2}','{1;2},{1;2;3}','{1;2;3},{1;2}']:
+                      formula=name+'('+args+')'
+                      code+='oParser=new parserFormula("'+formula+'","A1",ws);assert.ok(oParser.parse());assert.strictEqual(oParser.calculate().getValue(),"'+want+'","'+formula+'");\n'
+              pos=s.index('QUnit.test("Test: \\"'+funcs[0]+'\\"')
+              p.write_text(s[:pos]+code+'});\n'+s[pos:])
+          PY
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=1ff675e5dff34da28f757fe78054337eddefce05 -- cell/model/FormulaObjects/{mathematic,statistical}Functions.js
+          for suite in mathematic statistical; do
+            if node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/formula-tests/${suite}Tests.html 240000 "--no-sandbox" >/tmp/before 2>&1; then exit 1; fi
+            grep -E 'Result: false|Failed assertions:' /tmp/before || tail -20 /tmp/before
+            grep -F 'Result: false' /tmp/before >/dev/null
+          done
+      - name: Run fixed suites
+        if: always()
+        working-directory: sdkjs
+        run: |
+          git restore -- cell/model/FormulaObjects/{mathematic,statistical}Functions.js
+          result=0
+          for suite in mathematic statistical; do
+            node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/formula-tests/${suite}Tests.html 240000 "--no-sandbox" >/tmp/after 2>&1 || result=1
+            grep -F 'Result: false' /tmp/after || true
+            tail -8 /tmp/after
+          done
+          exit "$result"
