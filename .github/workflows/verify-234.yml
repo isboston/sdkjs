@@ -1,0 +1,43 @@
+name: Verify cross-sheet statistics
+on:
+  push:
+    branches: [verify/234]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=1ff675e5dff34da28f757fe78054337eddefce05 -- cell/model/FormulaObjects/statisticalFunctions.js
+          if node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/formula-tests/statisticalTests.html 240000 "--no-sandbox" >/tmp/before 2>&1; then cat /tmp/before; exit 1; fi
+          tail -80 /tmp/before
+          grep -F 'returned #VALUE!' /tmp/before
+          git restore -- cell/model/FormulaObjects/statisticalFunctions.js
+      - name: Test statistical functions with fix
+        if: always()
+        working-directory: sdkjs
+        run: |
+          git restore -- cell/model/FormulaObjects/statisticalFunctions.js
+          node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/formula-tests/statisticalTests.html 240000 "--no-sandbox"
