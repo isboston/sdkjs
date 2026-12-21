@@ -1,0 +1,35 @@
+name: Verify Icelandic range sorting
+on:
+  push:
+    branches: [verify/405-build]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          export SDK_ADDONS=../../sdkjs-forms
+          npm run --prefix build build
+          node build/scripts/check-bundle-ascii.cjs
+          npm run --prefix build develop
+          for browser in "" /usr/bin/google-chrome; do
+            PUPPETEER_EXECUTABLE_PATH="$browser" node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/SheetStructureTests.html 120000 "--no-sandbox"
+          done
