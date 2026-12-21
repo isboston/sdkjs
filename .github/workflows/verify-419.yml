@@ -1,0 +1,40 @@
+name: Verify table brackets
+on:
+  push:
+    branches: [verify/419-baseline]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          git restore --source=HEAD~2 -- eslint-metrics-baseline.json
+          npm run lint:update --prefix build
+          git diff HEAD -- eslint-metrics-baseline.json
+          git diff --exit-code HEAD -- eslint-suppressions.json
+          git restore -- eslint-metrics-baseline.json
+          npm run lint --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+          for suite in formula-tests/FormulaTests SheetStructureTests formula-tests/mathematicTests; do
+            node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/$suite.html 240000 "--no-sandbox" >/tmp/log 2>&1 || { grep 'Result: false' /tmp/log | head -20; tail -25 /tmp/log; exit 1; }
+            echo "$suite"
+            tail -8 /tmp/log
+          done
