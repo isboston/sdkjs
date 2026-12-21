@@ -1,0 +1,47 @@
+name: Verify table brackets
+on:
+  push:
+    branches: [verify/4031]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=070fa58cc42cc3c000f47ef01c1f7a08f06584c6 -- cell/model/FormulaObjects/parserFormula.js
+          if node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/formula-tests/FormulaTests.html 240000 "--no-sandbox" >/tmp/before 2>&1; then tail -15 /tmp/before; exit 1; fi
+          tail -25 /tmp/before
+          grep 'Result: false.*Foo' /tmp/before
+          grep 'Result: false.*Baz' /tmp/before
+      - name: Check formulas and sheet structure
+        if: always()
+        working-directory: sdkjs
+        run: |
+          git restore -- cell/model/FormulaObjects/parserFormula.js
+          for suite in formula-tests/FormulaTests SheetStructureTests formula-tests/mathematicTests; do
+            node tests/node_modules/node-qunit-puppeteer/cli.js tests/cell/spreadsheet-calculation/$suite.html 240000 "--no-sandbox" >/tmp/log 2>&1 || { grep 'Result: false' /tmp/log | head -20; tail -25 /tmp/log; exit 1; }
+            echo "$suite"
+            tail -8 /tmp/log
+          done
