@@ -1,0 +1,51 @@
+name: Verify equation insertion
+on:
+  push:
+    branches: [verify/707]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=31259963fe76af7b392731ba316648d28f27f1da -- word/Editor/Document.js
+          if node tests/node_modules/node-qunit-puppeteer/cli.js tests/word/api/api.html 120000 "--no-sandbox" >/tmp/before 2>&1; then tail -15 /tmp/before; exit 1; fi
+          grep -E 'Result: false|Failed assertions:|Error:|Insert an equation' /tmp/before | head -15
+          grep 'Result: false.*Selected text becomes equation content' /tmp/before
+          grep 'Failed assertions: 1$' /tmp/before
+      - name: Word tests
+        if: always()
+        working-directory: sdkjs
+        run: |
+          git restore -- word/Editor/Document.js
+          for suite in api math-autocorrection shortcuts; do
+            echo "$suite"
+            node tests/node_modules/node-qunit-puppeteer/cli.js tests/word/$suite/$suite.html 180000 "--no-sandbox" >/tmp/log 2>&1 || { grep 'Result: false' /tmp/log | head -10; tail -15 /tmp/log; exit 1; }
+            tail -8 /tmp/log
+          done
+      - name: ESLint
+        if: always()
+        working-directory: sdkjs
+        run: npm run lint --prefix build
