@@ -1,0 +1,64 @@
+name: Verify chart references
+on:
+  push:
+    branches: [verify/528]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: sdkjs
+          fetch-depth: 10
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: Euro-Office/sdkjs-forms
+          path: sdkjs-forms
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 20
+      - working-directory: sdkjs
+        run: |
+          npm ci --prefix tests
+          npm ci --prefix build
+          SDK_ADDONS=../../sdkjs-forms npm run --prefix build develop
+          cat > tests/check528.cjs <<'JS'
+          const puppeteer = require('puppeteer');
+          const {runQunitWithPage, printResultSummary, printFailedTests} = require('node-qunit-puppeteer');
+          (async () => {
+            const browser = await puppeteer.launch({args:['--no-sandbox','--disable-setuid-sandbox','--allow-file-access-from-files']});
+            try {
+              const page = await browser.newPage();
+              page.on('pageerror', e => console.error(String(e)));
+              const result = await runQunitWithPage(page,{targetUrl:'file://'+__dirname+'/cell/'+process.argv[2]+'.html',timeout:60000});
+              printResultSummary(result,console);
+              if(result.stats.failed) {printFailedTests(result,console);process.exitCode=1;}
+            } finally {await browser.close()}
+          })();
+          JS
+      - name: Reproduce on main
+        working-directory: sdkjs
+        run: |
+          git restore --source=5af8dd5eea4f749a1bd00e125e6359da8eaf1a81 -- cell/model/Workbook.js
+          if node tests/check528.cjs shortcuts/shortcuts >/tmp/before 2>&1; then exit 1; fi
+          tail -24 /tmp/before
+          grep 'Result: false.*After deleting rows' /tmp/before
+          grep 'Result: false.*After deleting columns' /tmp/before
+      - name: Spreadsheet tests
+        if: always()
+        working-directory: sdkjs
+        run: |
+          git restore -- cell/model/Workbook.js
+          for suite in shortcuts/shortcuts spreadsheet-calculation/SheetStructureTests spreadsheet-calculation/formula-tests/FormulaTests; do
+            echo "$suite"
+            node tests/check528.cjs "$suite"
+          done
+      - name: ESLint
+        if: always()
+        working-directory: sdkjs
+        run: npm run lint --prefix build
