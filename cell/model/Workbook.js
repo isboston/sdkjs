@@ -8397,6 +8397,9 @@
 		//notifyChanged after move cells to get new locations(for intersect ranges)
 		this.workbook.dependencyFormulas.notifyChanged(renameRes && renameRes.changed);
 		AscCommon.History.Add(AscCommonExcel.g_oUndoRedoWorksheet, AscCH.historyitem_Worksheet_RemoveRows, this.getId(), new Asc.Range(0, start, gc_nMaxCol0, gc_nMaxRow0), new UndoRedoData_FromToRowCol(true, start, stop));
+		if (stop < gc_nMaxRow0 && this.workbook.oApi) {
+			this.workbook.handleChartsOnMoveRange(this.getRange3(stop + 1, 0, gc_nMaxRow0, gc_nMaxCol0), this.getRange4(start, 0));
+		}
 
 		this.autoFilters.redrawStylesTables(redrawTablesArr);
 
@@ -8581,6 +8584,9 @@
 		//notifyChanged after move cells to get new locations(for intersect ranges)
 		this.workbook.dependencyFormulas.notifyChanged(renameRes.changed);
 		AscCommon.History.Add(AscCommonExcel.g_oUndoRedoWorksheet, AscCH.historyitem_Worksheet_RemoveCols, this.getId(), new Asc.Range(start, 0, gc_nMaxCol0, gc_nMaxRow0), new UndoRedoData_FromToRowCol(false, start, stop));
+		if (stop < gc_nMaxCol0 && this.workbook.oApi) {
+			this.workbook.handleChartsOnMoveRange(this.getRange3(0, stop + 1, gc_nMaxRow0, gc_nMaxCol0), this.getRange4(0, start));
+		}
 
 		this.autoFilters.redrawStylesTables(redrawTablesArr);
 		if (this.workbook.handlers) {

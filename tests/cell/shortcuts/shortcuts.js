@@ -781,6 +781,27 @@ QUnit.config.autostart = false;
 		assert.strictEqual(GetParagraphText(paragraph), 'Hello Hello Hello ', 'Check removing front word');
 	});
 
+	QUnit.test('Chart references follow data when preceding rows and columns are deleted', (assert) =>
+	{
+		ws.getRange3(4, 1, 7, 2).fillData([['Item', 'Sales'], ['A', '2'], ['B', '3'], ['C', '4']]);
+		Select(4, 1, 4, 1, 7, 2);
+		const props = editor.asc_getChartSettings(Asc.c_oAscChartTypeSettings.lineNormal);
+		props.putInColumns(true);
+		const chart = GetDrawingObjects().addChartDrawingObject(props);
+		GetDrawingObjects().resetSelection();
+		const values = () => chart.getAllSeries()[0].val.numRef.f.split('!').pop();
+		assert.strictEqual(values(), '$C$6:$C$8', 'Initial range');
+		Select(0, 0, 0, 0, 2, 0);
+		editor.asc_deleteCells(Asc.c_oAscDeleteOptions.DeleteRows);
+		assert.strictEqual(values(), '$C$3:$C$5', 'After deleting rows');
+		Select(0, 0, 0, 0, 0, 0);
+		editor.asc_deleteCells(Asc.c_oAscDeleteOptions.DeleteColumns);
+		assert.strictEqual(values(), '$B$3:$B$5', 'After deleting columns');
+		editor.asc_Undo();
+		assert.strictEqual(values(), '$C$3:$C$5', 'Undo column deletion');
+		editor.asc_Undo();
+		assert.strictEqual(values(), '$C$6:$C$8', 'Undo row deletion');
+	});
 	QUnit.test('Check remove graphic objects', (assert) =>
 	{
 
