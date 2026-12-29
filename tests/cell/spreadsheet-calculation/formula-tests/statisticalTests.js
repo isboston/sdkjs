@@ -9356,6 +9356,35 @@ $(function () {
         ws.getRange2("F4").setValue("Green"); // Restore original value
     });
 
+	QUnit.test("COUNTIF distinguishes a blank cell reference from an empty string", function (assert) {
+		ws.getRange2("CC21").setValue("0");
+		ws.getRange2("CC22").setValue("abc");
+		ws.getRange2("CC23").setValue("");
+		ws.getRange2("CC24").setValue("");
+		ws.getRange2("CD21").setValue("");
+		AscCommonExcel.g_oCountIfCache.clean();
+
+		var blankReference = new parserFormula("COUNTIF(CC21:CC24,CD21)", "C2", ws);
+		assert.ok(blankReference.parse());
+		assert.strictEqual(blankReference.calculate().getValue(), 1, "blank criteria references match zero");
+
+		var emptyString = new parserFormula('COUNTIF(CC21:CC24,"")', "C2", ws);
+		assert.ok(emptyString.parse());
+		assert.strictEqual(emptyString.calculate().getValue(), 2, "explicit empty strings still match blank cells");
+
+		var blankRange = new parserFormula("COUNTIF(CC21:CC24,CD21:CD21)", "C2", ws);
+		assert.ok(blankRange.parse());
+		assert.strictEqual(blankRange.calculate().getElementRowCol(0, 0).getValue(), 1, "a one-cell blank range matches zero");
+
+		var criteria = new parserFormula("SUMPRODUCT(COUNTIF(CC21:CC24,CC21:CC24))", "C2", ws);
+		assert.ok(criteria.parse());
+		assert.strictEqual(criteria.calculate().getValue(), 4, "each blank in the criteria range matches zero");
+
+		var noZero = new parserFormula("SUMPRODUCT(1/COUNTIF(CC22:CC24,CC22:CC24))", "C2", ws);
+		assert.ok(noZero.parse());
+		assert.strictEqual(noZero.calculate().getValue(), "#DIV/0!", "blank criteria have no matches without a zero");
+	});
+
 	QUnit.test("Test: \"COUNTIF\"", function (assert) {
 
 		ws.getRange2("A1:J210").cleanAll();
@@ -10464,6 +10493,36 @@ $(function () {
 		}
 		assert.strictEqual(covariance("COVAR(CHOOSECOLS(B1:D1000,2),B1:B1000)"), 4);
 		assert.strictEqual(covariance("COVAR(CHOOSECOLS(B1:D1000,2),B1:B999)"), "#N/A");
+	});
+
+	QUnit.test("Paired statistics with ranges on another sheet", function (assert) {
+		const sheet = getSecondSheet();
+		const units = [10, 25, 5, 0, 40, 15, 30, 12];
+		const values = [1, 2, 3, 5, 8, 13, 21, 34];
+		for (let i = 0; i < units.length; i++) {
+			sheet.getRange2("C" + (i + 2)).setValue(String(units[i]));
+			sheet.getRange2("G" + (i + 2)).setValue(String(values[i]));
+		}
+
+		const expected = {PEARSON: 0.127440648253, RSQ: 0.016241118827, STEYX: 14.446464884029, COVAR: 17.265625};
+		for (const name of Object.keys(expected)) {
+			const formula = name + "(Sheet2!C2:C9,Sheet2!G2:G9)";
+			const parser = new parserFormula(formula, "A1", ws);
+			assert.ok(parser.parse(), formula);
+			const actual = parser.calculate().getValue();
+			assert.ok(Math.abs(actual - expected[name]) < dif, formula + " returned " + actual);
+		}
+
+		sheet.getRange2("AA20").setValue("2");
+		sheet.getRange2("AA22").setValue("6");
+		for (const [formula, expectedValue] of [
+			["COVAR({1,2,3},Sheet2!AA20:AA22)", 2],
+			["COVAR(Sheet2!AA20:AA23,{1,2,3})", "#N/A"]
+		]) {
+			const parser = new parserFormula(formula, "A1", ws);
+			assert.ok(parser.parse(), formula);
+			assert.strictEqual(parser.calculate().getValue(), expectedValue, formula);
+		}
 	});
 
 	QUnit.test("Test: \"COVAR\"", function (assert) {
@@ -32861,6 +32920,17 @@ $(function () {
 		//testArrayFormula2(assert, "QUARTILE.EXC", 2, 2)
 	});
 
+	QUnit.test("RANK functions return #N/A for a number missing from the range", function (assert) {
+		ws.getRange2("A2").setValue("5");
+		ws.getRange2("A3").setValue("10");
+
+		["RANK(7,A2:A3)", "RANK.EQ(7,A2:A3,1)", "RANK.AVG(7,A2:A3)", "RANK(11,A2:A3)", "RANK.AVG(4,A2:A3)"].forEach(function (formula) {
+			oParser = new parserFormula(formula, "A1", ws);
+			assert.ok(oParser.parse(), formula);
+			assert.strictEqual(oParser.calculate().getValue(), "#N/A", formula);
+		});
+	});
+
 	QUnit.test("Test: \"RANK\"", function (assert) {
 		ws.getRange2("A2").setValue("7");
 		ws.getRange2("A3").setValue("3.5");
@@ -32889,7 +32959,7 @@ $(function () {
 
 		// Table type. Use A601:L6**
 		getTableType(599, 0, 600, 0);
-		ws.getRange2("A601").setValue("1"); // Number (Column1)
+		ws.getRange2("A601").setValue("0.5"); // Number (Column1)
 		// 3D links. Use A1:Z10
 		let ws2 = getSecondSheet();
 		ws2.getRange2("A1").setValue("0.5");
@@ -32986,8 +33056,8 @@ $(function () {
 		assert.ok(oParser.parse(), 'Test: SUM(RANK(1,A100:A101,0),1) is parsed.');
 		//? assert.strictEqual(oParser.calculate().getValue(), '#N/A', 'Test: Positive case: Number,Area,Number. RANK inside SUM formula. 3 of 3 arguments used.');
 		// Case #20: Number,Area3D,Number. 3D range as ref with number in range. 3 of 3 arguments used.
-		oParser = new parserFormula('RANK(1,Sheet2!A1:A2,0)', 'A2', ws);
-		assert.ok(oParser.parse(), 'Test: RANK(1,Sheet2!A1:A2,0) is parsed.');
+		oParser = new parserFormula('RANK(0.5,Sheet2!A1:A2,0)', 'A2', ws);
+		assert.ok(oParser.parse(), 'Test: RANK(0.5,Sheet2!A1:A2,0) is parsed.');
 		assert.strictEqual(oParser.calculate().getValue(), 2, 'Test: Positive case: Number,Area3D,Number. 3D range as ref with number in range. 3 of 3 arguments used.');
 		// Case #21: Number,Name,Number. Named range as ref with number in range. 3 of 3 arguments used.
 		oParser = new parserFormula('RANK(1,TestName1,0)', 'A2', ws);

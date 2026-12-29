@@ -1296,58 +1296,25 @@ function (window, undefined) {
 		return (u < 0 && w > 0) || (u > 0 && w < 0);
 	}
 
-	function rank(fVal, aSortArray, bAscending, bAverage) {
-		//sort array
-		aSortArray.sort(function sortArr(a, b) {
-			return a - b;
-		});
-
-		var nSize = aSortArray.length;
-		var res;
-
-		if (nSize == 0 /*|| nGlobalError != FormulaError::NONE*/) {
-			res = null;
-		} else {
-			if (fVal < aSortArray[0] || fVal > aSortArray[nSize - 1]) {
-				res = null;
-			} else {
-				var fLastPos = 0;
-				var fFirstPos = -1.0;
-				var bFinished = false;
-				var i;
-				for (i = 0; i < nSize && !bFinished /*&& nGlobalError == FormulaError::NONE*/; i++) {
-					if (aSortArray[i] === fVal) {
-						if (fFirstPos < 0) {
-							fFirstPos = i + 1.0;
-						}
-					} else {
-						if (aSortArray[i] > fVal) {
-							fLastPos = i;
-							bFinished = true;
-						}
-					}
-				}
-
-				if (!bFinished) {
-					fLastPos = i;
-				}
-				if (!bAverage) {
-					if (bAscending) {
-						res = fFirstPos;
-					} else {
-						res = nSize + 1.0 - fLastPos;
-					}
-				} else {
-					if (bAscending) {
-						res = (fFirstPos + fLastPos) / 2.0;
-					} else {
-						res = nSize + 1.0 - (fFirstPos + fLastPos) / 2.0;
-					}
-				}
+	// Returns the 1-based rank of fVal in aValues, or null if fVal is not in aValues.
+	// Ties get the first tied position, or the average of the tied positions if bAverage is set.
+	function rank(fVal, aValues, bAscending, bAverage) {
+		var nLess = 0, nEqual = 0;
+		for (var i = 0; i < aValues.length; i++) {
+			if (aValues[i] < fVal) {
+				nLess++;
+			} else if (aValues[i] === fVal) {
+				nEqual++;
 			}
 		}
 
-		return res;
+		if (nEqual === 0) {
+			return null;
+		}
+
+		// how many values come before fVal in the requested order
+		var nBefore = bAscending ? nLess : aValues.length - nLess - nEqual;
+		return bAverage ? nBefore + (nEqual + 1) / 2 : nBefore + 1;
 	}
 
 	function skew(x, bSkewp) {
@@ -5415,7 +5382,8 @@ function (window, undefined) {
 	cCOVAR.prototype.enabledToSingle = {"0": true, "1": true};
 	cCOVAR.prototype.Calculate = function (arg) {
 
-		const [x, y] = arg;
+		const x = arg[0] instanceof cArea3D ? arg[0].tocArea() : arg[0];
+		const y = arg[1] instanceof cArea3D ? arg[1].tocArea() : arg[1];
 		if (!(x instanceof cArea || x instanceof cArray) || !(y instanceof cArea || y instanceof cArray)) {
 			return new cError(cErrorType.wrong_value_type);
 		}
@@ -9428,7 +9396,7 @@ function (window, undefined) {
 
 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
 
-		if (arg0 instanceof cArea) {
+		if (arg0 instanceof cArea || (arg0 instanceof cArea3D && arg0.isSingleSheet())) {
 			arr0 = arg0.getValue();
 		} else if (arg0 instanceof cArray) {
 			arg0.foreach(function (elem) {
@@ -9438,7 +9406,7 @@ function (window, undefined) {
 			return new cError(cErrorType.wrong_value_type);
 		}
 
-		if (arg1 instanceof cArea) {
+		if (arg1 instanceof cArea || (arg1 instanceof cArea3D && arg1.isSingleSheet())) {
 			arr1 = arg1.getValue();
 		} else if (arg1 instanceof cArray) {
 			arg1.foreach(function (elem) {
@@ -10136,7 +10104,10 @@ function (window, undefined) {
 	cRANK.prototype.arrayIndexes = {1: 1};
 	cRANK.prototype.argumentsType = [argType.number, argType.reference, argType.logical];
 	cRANK.prototype.enabledToSingle = {"1": true};
+	// ties get the average of their positions (RANK.AVG) instead of the first one
+	cRANK.prototype.bAverage = false;
 	cRANK.prototype.Calculate = function (arg) {
+		var bAverage = this.bAverage;
 		var oArguments = this._prepareArguments(arg, arguments[1], true, [null, cElementType.array]);
 		var argClone = oArguments.args;
 
@@ -10171,8 +10142,8 @@ function (window, undefined) {
 				return new cError(cErrorType.wrong_value_type);
 			}
 
-			var res = rank(number, changedRef, order);
-			return null !== res && !isNaN(res) ? new cNumber(res) : new cError(cErrorType.wrong_value_type);
+			var res = rank(number, changedRef, order, bAverage);
+			return null !== res && !isNaN(res) ? new cNumber(res) : new cError(cErrorType.not_available);
 		};
 
 		return this._findArrayInNumberArguments(oArguments, calcRank);
@@ -10180,61 +10151,18 @@ function (window, undefined) {
 
 	/**
 	 * @constructor
-	 * @extends {AscCommonExcel.cBaseFunction}
+	 * @extends {cRANK}
 	 */
 	function cRANK_AVG() {
 	}
 
-	cRANK_AVG.prototype = Object.create(cBaseFunction.prototype);
+	cRANK_AVG.prototype = Object.create(cRANK.prototype);
 	cRANK_AVG.prototype.constructor = cRANK_AVG;
 	cRANK_AVG.prototype.name = 'RANK.AVG';
-	cRANK_AVG.prototype.argumentsMin = 2;
-	cRANK_AVG.prototype.argumentsMax = 3;
 	cRANK_AVG.prototype.isXLFN = true;
-	cRANK_AVG.prototype.arrayIndexes = {1: 1};
 	cRANK_AVG.prototype.argumentsType = [argType.number, argType.reference, argType.logical];
 	cRANK_AVG.prototype.enabledToSingle = {"1": true};
-	cRANK_AVG.prototype.Calculate = function (arg) {
-		var oArguments = this._prepareArguments(arg, arguments[1], true, [null, cElementType.array]);
-		var argClone = oArguments.args;
-
-		//1 argument - array
-		argClone[0] = argClone[0].tocNumber();
-		argClone[2] = undefined !== argClone[2] ? argClone[2].tocNumber() : new cNumber(0);
-
-		var argError;
-		if (argError = this._checkErrorArg(argClone)) {
-			return argError;
-		}
-
-		var calcRank = function (argArray) {
-			var number = argArray[0];
-			var ref = argArray[1];
-			var order = argArray[2];
-
-			var changedRef = [];
-			for (var i = 0; i < ref.length; i++) {
-				for (var j = 0; j < ref[i].length; j++) {
-					if (ref[i][j] instanceof cError) {
-						return ref[i][j];
-					} else if (ref[i][j] instanceof cNumber) {
-						changedRef.push(ref[i][j].getValue());
-					} else if (ref[i][j] instanceof cBool) {
-						changedRef.push(ref[i][j].tocNumber().getValue());
-					}
-				}
-			}
-
-			if (!changedRef.length) {
-				return new cError(cErrorType.wrong_value_type);
-			}
-
-			var res = rank(number, changedRef, order, true);
-			return null !== res && !isNaN(res) ? new cNumber(res) : new cError(cErrorType.wrong_value_type);
-		};
-
-		return this._findArrayInNumberArguments(oArguments, calcRank);
-	};
+	cRANK_AVG.prototype.bAverage = true;
 
 	/**
 	 * @constructor
@@ -10310,7 +10238,7 @@ function (window, undefined) {
 
 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
 
-		if (arg0 instanceof cArea) {
+		if (arg0 instanceof cArea || (arg0 instanceof cArea3D && arg0.isSingleSheet())) {
 			arr0 = arg0.getValue();
 		} else if (arg0 instanceof cArray) {
 			arg0.foreach(function (elem) {
@@ -10320,7 +10248,7 @@ function (window, undefined) {
 			return new cError(cErrorType.wrong_value_type);
 		}
 
-		if (arg1 instanceof cArea) {
+		if (arg1 instanceof cArea || (arg1 instanceof cArea3D && arg1.isSingleSheet())) {
 			arr1 = arg1.getValue();
 		} else if (arg1 instanceof cArray) {
 			arg1.foreach(function (elem) {
@@ -11091,7 +11019,7 @@ function (window, undefined) {
 
 		var arg0 = arg[0], arg1 = arg[1], arr0 = [], arr1 = [];
 
-		if (arg0 instanceof cArea) {
+		if (arg0 instanceof cArea || (arg0 instanceof cArea3D && arg0.isSingleSheet())) {
 			arr0 = arg0.getValue();
 		} else if (arg0 instanceof cArray) {
 			arg0.foreach(function (elem) {
@@ -11101,7 +11029,7 @@ function (window, undefined) {
 			return new cError(cErrorType.wrong_value_type);
 		}
 
-		if (arg1 instanceof cArea) {
+		if (arg1 instanceof cArea || (arg1 instanceof cArea3D && arg1.isSingleSheet())) {
 			arr1 = arg1.getValue();
 		} else if (arg1 instanceof cArray) {
 			arg1.foreach(function (elem) {
@@ -12676,6 +12604,9 @@ function (window, undefined) {
 		}
 		const t = this;
 		function calculateOne(rangeOrCell, condition) {
+			if (condition.type === cElementType.empty) {
+				condition = new cNumber(0);
+			}
 			if (cElementType.cell === rangeOrCell.type || cElementType.cell3D === rangeOrCell.type || cElementType.cellsRange === rangeOrCell.type || cElementType.cellsRange3D === rangeOrCell.type) {
 				return t._get(rangeOrCell, condition);
 			} else {
