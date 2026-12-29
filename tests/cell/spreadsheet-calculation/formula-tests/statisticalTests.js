@@ -10434,6 +10434,29 @@ $(function () {
 		// Need to fix: entire column tests
 	});
 
+	QUnit.test("COVAR pairs cells by position, including gaps", function (assert) {
+		const sheet = new AscCommonExcel.Worksheet(wb, -1);
+		for (let row = 1; row <= 4; row++) {
+			sheet.getRange2("K" + row).setValue(String(row));
+		}
+		sheet.getRange2("M1").setValue("2");
+		sheet.getRange2("M2").setValue("4");
+		sheet.getRange2("M3").setValue("6");
+
+		function covariance(formula) {
+			const parser = new parserFormula(formula, "A2", sheet);
+			assert.ok(parser.parse(), formula);
+			return parser.calculate().getValue();
+		}
+
+		assert.strictEqual(covariance("COVAR(K1:K4,M1:M4)"), 4 / 3, "Ignore the unpaired final value");
+		assert.strictEqual(covariance("COVAR(K1:K4,M1:M3)"), "#N/A", "Check sizes before dropping blanks");
+		assert.strictEqual(covariance("COVAR(M1:M4,K1:K4)"), 4 / 3, "A blank in the first range also skips a pair");
+		assert.strictEqual(covariance("COVAR({1,2,3},M1:M3)"), 4 / 3, "Equal-length row and column vectors");
+		sheet.getRange2("M2").cleanAll();
+		assert.strictEqual(covariance("COVAR(K1:K4,M1:M4)"), 2, "Pair K3 with M3 after a blank");
+	});
+
 	QUnit.test("Test: \"COVAR\"", function (assert) {
 
 		ws.getRange2("A1:J210").cleanAll();
